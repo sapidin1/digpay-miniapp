@@ -91,6 +91,21 @@
       <button class="btn" id="authBtn" type="submit">Create account</button>
       <div class="msg" id="authMsg"></div>
     </form>
+    <div style="text-align:center;margin-top:10px">
+      <a href="#" id="forgotLink" style="color:var(--accent);font-size:13px">Forgot your password?</a>
+    </div>
+  </section>
+
+  <!-- PASSWORD RESET -->
+  <section class="card hidden" id="resetCard">
+    <h2>Set a new password</h2>
+    <p class="sub">You opened a password-reset link from your email. Enter a new password for your DigPay account.</p>
+    <form id="resetForm">
+      <label>New password</label>
+      <input id="newPassword" type="password" required autocomplete="new-password" placeholder="Minimum 6 characters" />
+      <button class="btn" id="resetBtn" type="submit">Save new password</button>
+      <div class="msg" id="resetMsg"></div>
+    </form>
   </section>
 
   <!-- MINING -->
@@ -302,6 +317,24 @@ $("authForm").addEventListener("submit", async (e) => {
   $("authBtn").disabled = false;
 });
 $("logoutBtn").onclick = async () => { await sb.auth.signOut(); };
+
+$("forgotLink").onclick = async (e) => {
+  e.preventDefault();
+  const email = $("email").value.trim();
+  if (!email) { setMsg($("authMsg"), "Type your email above first, then tap Forgot your password."); return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) setMsg($("authMsg"), error.message || "Could not send the reset email.");
+  else setMsg($("authMsg"), "Reset email sent to " + email + ". Open the link in that email to set a new password.", true);
+};
+$("resetForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("resetBtn").disabled = true;
+  const { error } = await sb.auth.updateUser({ password: $("newPassword").value });
+  if (error) { setMsg($("resetMsg"), error.message || "Could not update the password."); $("resetBtn").disabled = false; return; }
+  recovering = false;
+  $("resetCard").classList.add("hidden");
+  loadState();
+});
 
 async function linkTelegram(){
   if (!tg || !tg.initDataUnsafe || !tg.initDataUnsafe.user) return;
@@ -673,7 +706,17 @@ $("claimBonusBtn").onclick = async () => {
   loadState();
 };
 
-sb.auth.onAuthStateChange(() => loadState());
+let recovering = false;
+function showReset(){
+  $("authCard").classList.add("hidden");
+  ["mineCard","adsCard","socialCard","payCard","refCard"].forEach(id => { const el = $(id); if (el) el.classList.add("hidden"); });
+  $("resetCard").classList.remove("hidden");
+}
+sb.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") { recovering = true; showReset(); return; }
+  if (recovering) return;
+  loadState();
+});
 loadState();
 </script>
 </body>
