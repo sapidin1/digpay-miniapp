@@ -21,6 +21,10 @@
   header .name{font-weight:800;font-size:21px}
   header .tag{color:var(--muted);font-size:12px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:16px}
+  .lvlgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+  .lvlcell{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:6px 2px;text-align:center}
+  .lvlcell span{display:block;font-size:11px;color:var(--muted)}
+  .lvlcell b{display:block;font-size:15px;margin-top:2px}
   .card h2{margin:0 0 4px;font-size:17px}
   .card .sub{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.5}
   .hidden{display:none !important}
@@ -169,6 +173,8 @@
       <button id="claimBonusBtn" type="button">Claim</button>
     </div>
     <div class="sub" style="margin-top:8px" id="refCount"></div>
+    <div id="refLevels" class="lvlgrid hidden"></div>
+    <div class="sub" style="margin-top:8px" id="refTotal"></div>
     <div class="msg" id="refMsg"></div>
   </section>
 
@@ -353,6 +359,24 @@ async function loadState(){
   if (bonusAmt != null) $("refBonusAmt").value = "Referral bonus: " + fmt(bonusAmt) + " pts";
   const { data: refs } = await sb.rpc("my_referrals");
   if (Array.isArray(refs)) $("refCount").textContent = "Direct referrals: " + refs.length;
+
+  const { data: net } = await sb.rpc("my_referral_network");
+  if (Array.isArray(net)) {
+    const counts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    net.forEach(m => { if (m.depth >= 1 && m.depth <= 10) counts[m.depth]++; });
+    const grid = $("refLevels");
+    grid.innerHTML = "";
+    for (let d = 1; d <= 10; d++) {
+      const cell = document.createElement("div");
+      cell.className = "lvlcell";
+      const sp = document.createElement("span"); sp.textContent = "Level " + d;
+      const bb = document.createElement("b"); bb.textContent = counts[d];
+      cell.appendChild(sp); cell.appendChild(bb);
+      grid.appendChild(cell);
+    }
+    grid.classList.remove("hidden");
+    $("refTotal").textContent = "Total network: " + net.length + " members across 10 levels";
+  }
 
   const { data: s } = await sb.from("mining_sessions")
     .select("*").eq("user_id", session.user.id).eq("claimed", false)
