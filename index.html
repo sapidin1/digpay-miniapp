@@ -634,7 +634,7 @@ async function socialClick(t){
 $("shareRef").onclick = () => {
   const code = $("myRef").value;
   if (!code || code === "—") return;
-  const link = "https://t.me/" + BOT_USERNAME + "?startapp=" + encodeURIComponent(code);
+  const link = "https://t.me/" + BOT_USERNAME + "/digpay?startapp=" + encodeURIComponent(code);
   const text = "⛏️ Mine DIGP points free in your browser & Telegram — 4-hour sessions, boost with ads, daily tasks, and referral bonuses 10 levels deep. Join with my link:";
   const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text);
   if (tg && tg.openTelegramLink) tg.openTelegramLink(shareUrl);
