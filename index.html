@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>DigPay — Telegram Mini App</title>
+<link rel="icon" type="image/png" href="https://digpay.netlify.app/logo.png" />
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0b0f0c; --surface:#121814; --surface2:#18211a; --line:#243028;
+    --text:#eef5ee; --muted:#9db3a2; --accent:#ffc531; --accent2:#3ddc84;
+    --danger:#ff7a7a; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 16px 48px}
+  header{display:flex;align-items:center;gap:10px;padding:6px 2px 2px}
+  header img{width:38px;height:38px;border-radius:10px;border:1px solid var(--line)}
+  header .name{font-weight:800;font-size:21px}
+  header .tag{color:var(--muted);font-size:12px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:16px}
+  .card h2{margin:0 0 4px;font-size:17px}
+  .card .sub{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.5}
+  .hidden{display:none !important}
+  label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px;font-weight:600}
+  input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-size:15px}
+  .btn{width:100%;padding:14px;border:none;border-radius:12px;background:var(--accent);color:#1a1200;font-weight:800;font-size:15px;cursor:pointer;margin-top:12px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:var(--surface2);color:var(--text);border:1px solid var(--line)}
+  .btn.green{background:var(--accent2);color:#06270f}
+  .tabs{display:flex;gap:8px;margin-bottom:6px}
+  .tabs button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);font-weight:700;cursor:pointer}
+  .tabs button.on{background:var(--accent);color:#1a1200;border-color:var(--accent)}
+  .msg{font-size:13px;margin-top:10px;min-height:16px;color:var(--danger);line-height:1.45}
+  .msg.ok{color:var(--accent2)}
+  .stats{display:flex;gap:10px;margin-top:6px}
+  .stat{flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+  .stat .v{font-size:19px;font-weight:800;color:var(--accent)}
+  .stat .k{font-size:11px;color:var(--muted);margin-top:2px}
+  .count{font-size:38px;font-weight:800;text-align:center;letter-spacing:2px;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+  .countlbl{text-align:center;color:var(--muted);font-size:13px}
+  .bar{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden;margin-top:8px;border:1px solid var(--line)}
+  .bar > div{height:100%;background:var(--accent2);width:0%}
+  .refbox{display:flex;gap:8px}
+  .refbox input{flex:1}
+  .refbox button{flex:none;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer}
+  .soctask{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+  .soctask button{flex:none;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;font-size:13px}
+  .soctask button:disabled{opacity:.45;cursor:not-allowed}
+  .soonbadge{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+  .note{background:#1c1607;border:1px solid #4a3a08;color:#f5d67a;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:14px;line-height:1.5}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:22px;line-height:1.6}
+  a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="https://digpay.netlify.app/logo.png" alt="DigPay" />
+    <div>
+      <div class="name">DigPay</div>
+      <div class="tag">Free mining in Telegram · by PT DIGPAY TEKNOLOGI INDONESIA</div>
+    </div>
+  </header>
+
+  <div class="note hidden" id="outsideNote">You opened this page outside Telegram. Everything still works with your email login, but for the best experience open it from the @DigPaymineBot menu button in Telegram.</div>
+
+  <!-- AUTH -->
+  <section class="card" id="authCard">
+    <h2 id="authTitle">Start mining</h2>
+    <p class="sub">Same account as the DigPay website — one account, one balance, everywhere.</p>
+    <div class="tabs">
+      <button id="tabSignup" class="on" type="button">Sign up</button>
+      <button id="tabLogin" type="button">Log in</button>
+    </div>
+    <form id="authForm">
+      <label>Email</label>
+      <input id="email" type="email" required autocomplete="email" placeholder="you@email.com" />
+      <label>Password</label>
+      <input id="password" type="password" required autocomplete="current-password" placeholder="Your password" />
+      <div id="refField">
+        <label>Referral code (optional)</label>
+        <input id="refcode" type="text" placeholder="e.g. 19D4858F" />
+      </div>
+      <button class="btn" id="authBtn" type="submit">Create account</button>
+      <div class="msg" id="authMsg"></div>
+    </form>
+  </section>
+
+  <!-- MINING -->
+  <section class="card hidden" id="mineCard">
+    <h2>⛏️ Mining</h2>
+    <p class="sub" id="mineEmail"></p>
+    <div class="stats">
+      <div class="stat"><div class="v" id="statPoints">—</div><div class="k">DIGP POINTS BALANCE</div></div>
+      <div class="stat"><div class="v" id="statMined">—</div><div class="k">TOTAL MINED</div></div>
+      <div class="stat"><div class="v" id="statBoost">0/5</div><div class="k">BOOSTS</div></div>
+    </div>
+    <div style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;font-size:13px"><span>Level: <b id="levelName">Beginner</b></span><span style="color:var(--muted)" id="levelNext"></span></div>
+      <div class="bar"><div id="levelBar"></div></div>
+    </div>
+
+    <div id="noSession">
+      <button class="btn green" id="startBtn" type="button">▶ Start 4-hour mining session</button>
+    </div>
+    <div id="runningSession" class="hidden">
+      <div class="count" id="countdown">04:00:00</div>
+      <div class="countlbl">until this session can be claimed</div>
+    </div>
+    <div id="claimSession" class="hidden">
+      <button class="btn green" id="claimBtn" type="button">🎉 Claim session points</button>
+    </div>
+
+    <div class="countlbl" id="boostInfo" style="margin-top:12px"></div>
+    <button class="btn ghost" id="boostBtn" type="button">📺 Watch ad — Boost +50%</button>
+    <button class="btn ghost hidden" id="megaBtn" type="button">🚀 Mega Boost — fill all 5 boosts</button>
+    <button class="btn ghost hidden" id="guard1Btn" type="button">🎁 Session guard bonus +2 points</button>
+    <button class="btn ghost hidden" id="guard2Btn" type="button">🎁 Final guard bonus +2 points — claim it first</button>
+    <div class="msg" id="mineMsg"></div>
+    <button class="btn ghost" id="logoutBtn" type="button" style="margin-top:16px">Log out</button>
+  </section>
+
+  <!-- DAILY ADS -->
+  <section class="card hidden" id="adsCard">
+    <h2>📺 Daily sponsor ads</h2>
+    <p class="sub">While your mining session is running, open sponsor pages for extra points: <b style="color:var(--text)">+1 point per ad</b>, up to <b style="color:var(--text)">20 ads a day</b>.</p>
+    <div class="countlbl" id="adsProgress" style="margin:12px 0 8px">0/20 today</div>
+    <button class="btn ghost" id="dailyAdBtn" type="button">📺 Watch ad — +1 point</button>
+    <div class="msg" id="adsMsg"></div>
+  </section>
+
+  <!-- SOCIAL TASKS -->
+  <section class="card hidden" id="socialCard">
+    <h2>🤝 Daily social tasks</h2>
+    <p class="sub">Follow DigPay on every channel — <b style="color:var(--text)">+1 point per task</b>, once a day each, while your mining session is running.</p>
+    <div style="margin-top:8px" id="socialList"></div>
+    <div class="msg" id="socialMsg"></div>
+  </section>
+
+  <!-- PAYMENTS COMING SOON -->
+  <section class="card hidden" id="payCard">
+    <h2>💳 Payments — coming soon</h2>
+    <p class="sub">DigPay is growing from mining into real payments. These services are in preparation and will open step by step as DigPay grows.</p>
+    <div style="margin-top:8px">
+      <div class="soctask" style="border-top:none"><span>📱 Mobile credit &amp; data (pulsa)</span><span class="soonbadge">Soon</span></div>
+      <div class="soctask"><span>⚡ Electricity tokens (PLN)</span><span class="soonbadge">Soon</span></div>
+      <div class="soctask"><span>💧 Water bills (PDAM)</span><span class="soonbadge">Soon</span></div>
+      <div class="soctask"><span>🏥 BPJS health payments</span><span class="soonbadge">Soon</span></div>
+      <div class="soctask"><span>👛 E-wallet top ups</span><span class="soonbadge">Soon</span></div>
+      <div class="soctask"><span>🔁 DIGP conversion &amp; withdrawal</span><span class="soonbadge">Soon</span></div>
+      <div class="soctask"><span>🛒 Buy &amp; sell DIGP — in-app only</span><span class="soonbadge">Soon</span></div>
+    </div>
+  </section>
+
+  <!-- REFERRAL -->
+  <section class="card hidden" id="refCard">
+    <h2>🎁 Your referral</h2>
+    <label>Your referral code</label>
+    <div class="refbox">
+      <input id="myRef" type="text" readonly value="—" />
+      <button id="shareRef" type="button">Share</button>
+    </div>
+    <p class="sub" style="margin-top:8px">Share your link — friends who join through it are linked to you. You earn from your whole network, 10 levels deep: 10% of Level 1 claims, 5% of Level 2, 3% of Level 3, 2% of Level 4, 1% of Level 5 and 0.5% of Levels 6–10.</p>
+    <div class="refbox" style="margin-top:12px">
+      <input id="refBonusAmt" type="text" readonly value="Referral bonus: —" />
+      <button id="claimBonusBtn" type="button">Claim</button>
+    </div>
+    <div class="sub" style="margin-top:8px" id="refCount"></div>
+    <div class="msg" id="refMsg"></div>
+  </section>
+
+  <p class="foot">100% free. No deposit. We never ask for your seed phrase.<br/>
+  Full dashboard: <a href="https://digpay.netlify.app" target="_blank" rel="noopener">digpay.netlify.app</a></p>
+</div>
+
+<script>
+const SUPABASE_URL = "https://ujcdihdxxgpeinyxpltx.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqY2RpaGR4eGdwZWlueXhwbHR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NjMwMjgsImV4cCI6MjExMjAzOTAyOH0.YrJo-E9GrCpUB6uSBRlVihjBAbrnM8yolEq1IUscljw";
+const SMARTLINK = "https://araplhn.org/4/3b9816ffee35a051da107f47c0c3a784";
+const BOT_USERNAME = "DigPaymineBot";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand(); } catch (e) {} }
+if (!tg || !tg.initData) $("outsideNote").classList.remove("hidden");
+
+function openExt(url){
+  if (tg && tg.openLink) tg.openLink(url);
+  else window.open(url, "_blank");
+}
+function setMsg(el, txt, ok){ el.textContent = txt || ""; el.classList.toggle("ok", !!ok); }
+function fmt(n){ const x = Number(n || 0); return (Math.round(x * 100) / 100).toLocaleString("en-US"); }
+function friendly(m){
+  if (!m) return "Something went wrong.";
+  if (m.includes("session_already")) return "A session is already running.";
+  if (m.includes("no_active_session") || m.includes("no_session")) return "No active session — start one first.";
+  if (m.includes("session_not_finished")) return "Session is still running — claim when the timer ends.";
+  if (m.includes("boost") && m.includes("max")) return "All boosts are already active.";
+  return m;
+}
+function haptic(kind){
+  if (tg && tg.HapticFeedback) {
+    try {
+      if (kind === "success") tg.HapticFeedback.notificationOccurred("success");
+      else tg.HapticFeedback.impactOccurred("light");
+    } catch (e) {}
+  }
+}
+
+// ---------- sponsor-visit gates (same pattern as the web dashboard) ----------
+function makeGate(key, waitS){
+  const g = { ts: 0, left: false };
+  try { const sv = JSON.parse(sessionStorage.getItem(key) || "null"); if (sv && sv.ts) { g.ts = sv.ts; g.left = !!sv.left; } } catch (e) {}
+  return {
+    waitS,
+    get ts(){ return g.ts; },
+    get left(){ return g.left; },
+    save(){ try { if (g.ts) sessionStorage.setItem(key, JSON.stringify(g)); else sessionStorage.removeItem(key); } catch (e) {} },
+    arm(){ g.ts = Date.now(); g.left = false; this.save(); },
+    markLeft(){ if (g.ts > 0 && !g.left) { g.left = true; this.save(); return true; } return false; },
+    ready(){ return g.ts > 0 && g.left && (Date.now() - g.ts >= waitS * 1000); },
+    remain(){ return Math.max(waitS - Math.floor((Date.now() - g.ts) / 1000), 0); },
+    stale(){ return g.ts > 0 && Date.now() - g.ts > 600000 && !this.ready(); },
+    reset(){ g.ts = 0; g.left = false; this.save(); }
+  };
+}
+const boostGate = makeGate("dp_boost_gate", 12);
+const adGate = makeGate("dp_ad_gate", 12);
+const megaGate = makeGate("dp_mega_gate", 30);
+const guardGate = makeGate("dp_guard_gate", 12);
+let gateTimer = null;
+function anyGateActive(){ return boostGate.ts || adGate.ts || megaGate.ts || guardGate.ts || SOCIAL_TASKS.some(t => socialGates[t.key].ts); }
+function startGateTimer(){ if (!gateTimer) gateTimer = setInterval(renderAll, 500); }
+function stopGateTimer(){ if (gateTimer && !anyGateActive()) { clearInterval(gateTimer); gateTimer = null; } }
+function markAllLeft(){
+  let ch = false;
+  [boostGate, adGate, megaGate, guardGate].forEach(gt => { if (gt.markLeft()) ch = true; });
+  SOCIAL_TASKS.forEach(t => { if (socialGates[t.key].markLeft()) ch = true; });
+  if (ch) renderAll();
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) markAllLeft(); });
+window.addEventListener("blur", markAllLeft);
+function renderAll(){ renderBoost(); renderDailyAd(); renderMega(); renderGuards(); renderSocial(); }
+
+// ---------- auth ----------
+let mode = "signup";
+function setMode(m){
+  mode = m;
+  $("tabSignup").classList.toggle("on", m === "signup");
+  $("tabLogin").classList.toggle("on", m === "login");
+  $("refField").classList.toggle("hidden", m === "login");
+  $("authBtn").textContent = m === "signup" ? "Create account" : "Log in";
+  $("authTitle").textContent = m === "signup" ? "Start mining" : "Welcome back";
+  setMsg($("authMsg"), "");
+}
+$("tabSignup").onclick = () => setMode("signup");
+$("tabLogin").onclick = () => setMode("login");
+
+(function prefillRef(){
+  let ref = "";
+  try {
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) ref = tg.initDataUnsafe.start_param;
+    if (!ref) ref = new URLSearchParams(location.search).get("ref") || "";
+  } catch (e) {}
+  if (ref) $("refcode").value = String(ref).toUpperCase().slice(0, 32);
+})();
+
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  $("authBtn").disabled = true;
+  try {
+    if (mode === "signup") {
+      const ref = $("refcode").value.trim().toUpperCase();
+      const { data, error } = await sb.auth.signUp({
+        email, password,
+        options: { data: { referral_code: ref || undefined } }
+      });
+      if (error) throw error;
+      if (!data.session) {
+        setMode("login");
+        setMsg($("authMsg"), "Account created — now log in with the same email and password.", true);
+      }
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    haptic("tap");
+  } catch (err) {
+    setMsg($("authMsg"), err.message || "Something went wrong.");
+  }
+  $("authBtn").disabled = false;
+});
+$("logoutBtn").onclick = async () => { await sb.auth.signOut(); };
+
+async function linkTelegram(){
+  if (!tg || !tg.initDataUnsafe || !tg.initDataUnsafe.user) return;
+  const u = tg.initDataUnsafe.user;
+  try {
+    const { data } = await sb.rpc("link_telegram", { p_telegram_id: u.id, p_username: u.username || null });
+    if (data === "telegram_already_linked")
+      setMsg($("mineMsg"), "This Telegram account is already linked to another DigPay account. One Telegram account can only be linked to one DigPay account.");
+  } catch (e) { /* linking table not installed yet — ignore */ }
+}
+
+// ---------- state ----------
+let timer = null, curBoosts = 0, boostInfo = null, boostInfoTimer = null, boostTick = 0;
+let adsUsed = 0, adsRunning = false, socialDone = {};
+
+const LEVELS = [
+  [0, "Beginner"], [100, "Miner"], [500, "Bronze"], [2000, "Silver"],
+  [10000, "Gold"], [50000, "Platinum"], [200000, "Diamond"], [1000000, "Legend"]
+];
+function renderLevel(lp){
+  lp = Number(lp || 0);
+  let i = 0;
+  for (let k = 0; k < LEVELS.length; k++) if (lp >= LEVELS[k][0]) i = k;
+  $("levelName").textContent = LEVELS[i][1];
+  if (i >= LEVELS.length - 1) { $("levelNext").textContent = "Top level reached"; $("levelBar").style.width = "100%"; return; }
+  const cur = LEVELS[i][0], nxt = LEVELS[i + 1];
+  $("levelNext").textContent = fmt(nxt[0] - lp) + " pts to " + nxt[1];
+  $("levelBar").style.width = Math.min(100, Math.max(0, (lp - cur) / (nxt[0] - cur) * 100)) + "%";
+}
+
+async function loadState(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) {
+    $("authCard").classList.remove("hidden");
+    ["mineCard","adsCard","socialCard","payCard","refCard"].forEach(id => $(id).classList.add("hidden"));
+    if (timer) { clearInterval(timer); timer = null; }
+    if (boostInfoTimer) { clearInterval(boostInfoTimer); boostInfoTimer = null; }
+    return;
+  }
+  $("authCard").classList.add("hidden");
+  ["mineCard","adsCard","socialCard","payCard","refCard"].forEach(id => $(id).classList.remove("hidden"));
+  $("mineEmail").textContent = "Signed in as " + session.user.email;
+
+  await linkTelegram();
+
+  const { data: profile } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  if (profile) {
+    $("statPoints").textContent = fmt(profile.points);
+    $("statMined").textContent = fmt(profile.total_mined);
+    $("myRef").value = profile.referral_code || "—";
+    renderLevel(profile.lifetime_points != null ? profile.lifetime_points : profile.total_mined);
+  }
+
+  const { data: bonusAmt } = await sb.rpc("my_referral_bonus");
+  if (bonusAmt != null) $("refBonusAmt").value = "Referral bonus: " + fmt(bonusAmt) + " pts";
+  const { data: refs } = await sb.rpc("my_referrals");
+  if (Array.isArray(refs)) $("refCount").textContent = "Direct referrals: " + refs.length;
+
+  const { data: s } = await sb.from("mining_sessions")
+    .select("*").eq("user_id", session.user.id).eq("claimed", false)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+
+  if (timer) { clearInterval(timer); timer = null; }
+  $("noSession").classList.toggle("hidden", !!s);
+  $("runningSession").classList.add("hidden");
+  $("claimSession").classList.add("hidden");
+  if (s) {
+    const ends = new Date(s.ends_at).getTime();
+    const tick = () => {
+      const left = ends - Date.now();
+      if (left <= 0) {
+        if (timer) { clearInterval(timer); timer = null; }
+        $("runningSession").classList.add("hidden");
+        $("claimSession").classList.remove("hidden");
+        return;
+      }
+      const h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), sec = Math.floor((left % 60000) / 1000);
+      $("countdown").textContent = String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0") + ":" + String(sec).padStart(2,"0");
+    };
+    if (ends > Date.now()) { $("runningSession").classList.remove("hidden"); tick(); timer = setInterval(tick, 1000); }
+    else $("claimSession").classList.remove("hidden");
+    $("statBoost").textContent = (s.boosts_used || 0) + "/5";
+    curBoosts = s.boosts_used || 0;
+  } else { $("statBoost").textContent = "0/5"; curBoosts = 0; }
+
+  adsRunning = !!(s && new Date(s.ends_at).getTime() > Date.now());
+  loadAdsStatus();
+  loadSocialStatus();
+  refreshBoostInfo();
+}
+
+// ---------- mining actions ----------
+$("startBtn").onclick = async () => {
+  $("startBtn").disabled = true;
+  const { error } = await sb.rpc("start_session");
+  if (error) setMsg($("mineMsg"), friendly(error.message));
+  else { setMsg($("mineMsg"), "Session started — see you in 4 hours.", true); haptic("success"); }
+  $("startBtn").disabled = false;
+  loadState();
+};
+$("claimBtn").onclick = async () => {
+  $("claimBtn").disabled = true;
+  const { data, error } = await sb.rpc("claim_session");
+  if (error) setMsg($("mineMsg"), friendly(error.message));
+  else if (data && typeof data === "object") {
+    if ((data.level_bonus || 0) > 0)
+      setMsg($("mineMsg"), "Claimed " + fmt(data.session_points) + " points + " + fmt(data.level_bonus) + " level bonus = " + fmt(data.total) + " points.", true);
+    else setMsg($("mineMsg"), "Claimed " + fmt(data.total) + " points. Start the next session whenever you're ready.", true);
+    haptic("success");
+  } else { setMsg($("mineMsg"), "Claimed " + fmt(data) + " points.", true); haptic("success"); }
+  $("claimBtn").disabled = false;
+  loadState();
+};
+
+// ---------- boost ----------
+function renderBoost(){
+  const btn = $("boostBtn"); if (!btn) return;
+  if (boostGate.stale()) boostGate.reset();
+  if (curBoosts >= 5) { btn.disabled = true; btn.textContent = "⚡ All 5 boosts used for this session"; stopGateTimer(); return; }
+  if (boostGate.ts > 0) {
+    if (boostGate.ready()) { btn.disabled = false; btn.textContent = "✅ Apply boost +50%"; stopGateTimer(); }
+    else { btn.disabled = true; btn.textContent = !boostGate.left ? "⏳ Open the sponsor page first, then come back…" : "⏳ Verifying here… " + boostGate.remain() + "s"; startGateTimer(); }
+  } else { btn.disabled = false; btn.textContent = "📺 Watch ad — Boost +50%"; stopGateTimer(); }
+}
+$("boostBtn").onclick = async () => {
+  if (boostGate.ts === 0) {
+    openExt(SMARTLINK);
+    boostGate.arm();
+    setMsg($("mineMsg"), "Sponsor page opened. Spend a few seconds there, then come back — this button verifies the visit before the boost can be applied.", true);
+    renderBoost();
+    return;
+  }
+  if (!boostGate.ready()) { renderBoost(); return; }
+  $("boostBtn").disabled = true;
+  const { error } = await sb.rpc("use_boost");
+  boostGate.reset();
+  if (error) setMsg($("mineMsg"), friendly(error.message));
+  else { setMsg($("mineMsg"), "Boost applied — this session's reward just went up by +50%.", true); haptic("tap"); }
+  $("boostBtn").disabled = false;
+  loadState();
+};
+
+// ---------- boost v2: mega + guards ----------
+async function refreshBoostInfo(){
+  const { data, error } = await sb.rpc("session_boost_info");
+  boostInfo = (!error && data) ? data : null;
+  renderBoostInfo(); renderMega(); renderGuards();
+  if (boostInfo && boostInfo.has_session && boostInfo.running) {
+    if (!boostInfoTimer) boostInfoTimer = setInterval(() => {
+      boostTick++;
+      if (boostTick % 30 === 0) refreshBoostInfo(); else renderBoostInfo();
+    }, 1000);
+  } else if (boostInfoTimer) { clearInterval(boostInfoTimer); boostInfoTimer = null; }
+}
+function renderBoostInfo(){
+  const el = $("boostInfo"); if (!el) return;
+  if (!boostInfo || !boostInfo.has_session) { el.textContent = ""; return; }
+  const n = boostInfo.active_layers || 0;
+  curBoosts = n;
+  $("statBoost").textContent = n + "/5";
+  renderBoost();
+  if (!boostInfo.next_expiry_at) { el.textContent = n > 0 ? "⚡ " + n + "/5 boosts active" : "No boosts active — watch an ad to boost this session."; return; }
+  const left = Math.floor((new Date(boostInfo.next_expiry_at).getTime() - Date.now()) / 1000);
+  if (left <= 0) { refreshBoostInfo(); return; }
+  const mm = String(Math.floor(left / 60)).padStart(2, "0"), ss = String(left % 60).padStart(2, "0");
+  el.textContent = "⚡ " + n + "/5 boosts active · next boost drops in " + mm + ":" + ss;
+}
+function renderMega(){
+  const btn = $("megaBtn"); if (!btn) return;
+  if (!boostInfo || !boostInfo.has_session || !boostInfo.running || boostInfo.mega_used) { btn.classList.add("hidden"); stopGateTimer(); return; }
+  btn.classList.remove("hidden");
+  if (megaGate.stale()) megaGate.reset();
+  if (megaGate.ts > 0) {
+    if (megaGate.ready()) { btn.disabled = false; btn.textContent = "✅ Apply Mega Boost — fill all 5"; stopGateTimer(); }
+    else { btn.disabled = true; btn.textContent = !megaGate.left ? "⏳ Open the sponsor page first, then come back…" : "⏳ Verifying here… " + megaGate.remain() + "s"; startGateTimer(); }
+  } else { btn.disabled = false; btn.textContent = "🚀 Mega Boost — fill all 5 boosts"; stopGateTimer(); }
+}
+$("megaBtn").onclick = async () => {
+  if (megaGate.ts === 0) {
+    openExt(SMARTLINK);
+    megaGate.arm();
+    setMsg($("mineMsg"), "Sponsor page opened. Spend about 30 seconds there, then come back — Mega Boost applies when the button verifies the visit.", true);
+    renderMega();
+    return;
+  }
+  if (!megaGate.ready()) return;
+  $("megaBtn").disabled = true;
+  const { error } = await sb.rpc("use_mega_boost");
+  megaGate.reset();
+  if (error) setMsg($("mineMsg"), friendly(error.message));
+  else { setMsg($("mineMsg"), "Mega Boost applied — all 5 boosts are active with fresh 60-minute timers.", true); haptic("tap"); }
+  renderMega();
+  loadState();
+};
+function renderGuards(){
+  const g1 = $("guard1Btn"), g2 = $("guard2Btn");
+  if (!g1 || !g2) return;
+  const age = boostInfo && boostInfo.has_session ? (boostInfo.age_seconds || 0) : 0;
+  const show1 = !!(boostInfo && boostInfo.has_session && boostInfo.running && !boostInfo.guard1_claimed && age >= 7200);
+  const show2 = !!(boostInfo && boostInfo.has_session && !boostInfo.guard2_claimed && age >= 14400);
+  g1.classList.toggle("hidden", !show1);
+  g2.classList.toggle("hidden", !show2);
+  if (!show1 && !show2) { stopGateTimer(); return; }
+  if (guardGate.stale()) guardGate.reset();
+  [[g1, show1, "🎁 Session guard bonus +2 points"], [g2, show2, "🎁 Final guard bonus +2 points — claim it first"]].forEach(([btn, show, label]) => {
+    if (!show) return;
+    if (guardGate.ts > 0) {
+      if (guardGate.ready()) { btn.disabled = false; btn.textContent = "✅ Claim guard bonus +2"; }
+      else { btn.disabled = true; btn.textContent = !guardGate.left ? "⏳ Open the sponsor page first, then come back…" : "⏳ Verifying here… " + guardGate.remain() + "s"; }
+    } else { btn.disabled = false; btn.textContent = label; }
+  });
+  if (guardGate.ts > 0 && !guardGate.ready()) startGateTimer(); else stopGateTimer();
+}
+async function guardClick(which){
+  if (guardGate.ts === 0) {
+    openExt(SMARTLINK);
+    guardGate.arm();
+    setMsg($("mineMsg"), "Sponsor page opened. Spend a few seconds there, then come back — the guard bonus pays when the button verifies the visit.", true);
+    renderGuards();
+    return;
+  }
+  if (!guardGate.ready()) return;
+  const { error } = await sb.rpc("claim_guard_bonus", { which });
+  guardGate.reset();
+  if (error) setMsg($("mineMsg"), friendly(error.message));
+  else { setMsg($("mineMsg"), "Guard bonus claimed: +2 points added to your balance.", true); haptic("tap"); }
+  renderGuards();
+  loadState();
+}
+$("guard1Btn").onclick = () => guardClick(1);
+$("guard2Btn").onclick = () => guardClick(2);
+
+// ---------- daily ads ----------
+async function loadAdsStatus(){
+  const { data, error } = await sb.rpc("daily_ads_status");
+  if (!error && data) adsUsed = data.used || 0;
+  renderDailyAd();
+}
+function renderDailyAd(){
+  const btn = $("dailyAdBtn"); if (!btn) return;
+  $("adsProgress").textContent = adsUsed + "/20 today" + (adsUsed >= 20 ? " — complete ✔" : "");
+  if (adGate.stale()) adGate.reset();
+  if (!adsRunning) { btn.disabled = true; btn.textContent = "▶ Start a mining session to unlock daily ads"; stopGateTimer(); return; }
+  if (adsUsed >= 20) { btn.disabled = true; btn.textContent = "✔ All 20 daily ads done — back tomorrow"; stopGateTimer(); return; }
+  if (adGate.ts > 0) {
+    if (adGate.ready()) { btn.disabled = false; btn.textContent = "✅ Claim +1 point"; stopGateTimer(); }
+    else { btn.disabled = true; btn.textContent = !adGate.left ? "⏳ Open the sponsor page first, then come back…" : "⏳ Verifying here… " + adGate.remain() + "s"; startGateTimer(); }
+  } else { btn.disabled = false; btn.textContent = "📺 Watch ad — +1 point"; stopGateTimer(); }
+}
+$("dailyAdBtn").onclick = async () => {
+  if (adGate.ts === 0) {
+    openExt(SMARTLINK);
+    adGate.arm();
+    setMsg($("adsMsg"), "Sponsor page opened. Spend a few seconds there, then come back — the button verifies the visit before the point is paid.", true);
+    renderDailyAd();
+    return;
+  }
+  if (!adGate.ready()) return;
+  $("dailyAdBtn").disabled = true;
+  const { data, error } = await sb.rpc("claim_daily_ad");
+  adGate.reset();
+  if (error) setMsg($("adsMsg"), friendly(error.message));
+  else { adsUsed = data.used; setMsg($("adsMsg"), "Ad verified: +1 point added. " + data.remaining + " daily ads left today.", true); haptic("tap"); }
+  renderDailyAd();
+  loadState();
+};
+
+// ---------- social tasks ----------
+const SOCIAL_TASKS = [
+  { key: "telegram",  label: "📢 Telegram — follow the channel",    url: "https://t.me/Digpaymine" },
+  { key: "whatsapp",  label: "💬 WhatsApp — join the group",        url: "https://chat.whatsapp.com/DZUUaIlTb3e0LEqq7Dltb4" },
+  { key: "instagram", label: "📸 Instagram — follow @digpaymine",   url: "https://instagram.com/digpaymine" },
+  { key: "group",     label: "🌍 Chat group — join DigPay Global",  url: "https://t.me/DigpaymineGlobal" },
+  { key: "youtube",   label: "▶️ YouTube — subscribe & like",       url: "https://www.youtube.com/@digpaymine" },
+  { key: "linkedin",  label: "💼 LinkedIn — follow DigPay",         url: "https://www.linkedin.com/in/digpay-teknologi-indonesia-145203455/" }
+];
+const socialGates = {};
+SOCIAL_TASKS.forEach(t => { socialGates[t.key] = makeGate("dp_soc_gate_" + t.key, 10); });
+
+(function buildSocial(){
+  const list = $("socialList");
+  SOCIAL_TASKS.forEach((t, i) => {
+    const row = document.createElement("div");
+    row.className = "soctask";
+    if (i === 0) row.style.borderTop = "none";
+    const span = document.createElement("span"); span.textContent = t.label;
+    const btn = document.createElement("button"); btn.type = "button"; btn.id = "socBtn_" + t.key; btn.textContent = "Open";
+    btn.onclick = () => socialClick(t);
+    row.appendChild(span); row.appendChild(btn);
+    list.appendChild(row);
+  });
+})();
+
+async function loadSocialStatus(){
+  const { data, error } = await sb.rpc("social_tasks_status");
+  if (!error && data) socialDone = data;
+  renderSocial();
+}
+function renderSocial(){
+  SOCIAL_TASKS.forEach(t => {
+    const btn = $("socBtn_" + t.key); if (!btn) return;
+    const gate = socialGates[t.key];
+    if (gate.stale()) gate.reset();
+    if (socialDone[t.key]) { btn.disabled = true; btn.textContent = "✔ Done"; return; }
+    if (!adsRunning) { btn.disabled = true; btn.textContent = "Start session first"; return; }
+    if (gate.ts > 0) {
+      if (gate.ready()) { btn.disabled = false; btn.textContent = "✅ Claim +1"; startGateTimer(); }
+      else { btn.disabled = true; btn.textContent = !gate.left ? "⏳ Visit first…" : "⏳ " + gate.remain() + "s"; startGateTimer(); }
+    } else { btn.disabled = false; btn.textContent = "Open"; }
+  });
+  stopGateTimer();
+}
+async function socialClick(t){
+  const gate = socialGates[t.key];
+  if (gate.ts === 0) {
+    openExt(t.url);
+    gate.arm();
+    setMsg($("socialMsg"), "Page opened. Follow or join there, then come back — the button verifies the visit before the point is paid.", true);
+    renderSocial();
+    return;
+  }
+  if (!gate.ready()) return;
+  const btn = $("socBtn_" + t.key);
+  btn.disabled = true;
+  const { data, error } = await sb.rpc("claim_social_task", { p_task: t.key });
+  gate.reset();
+  if (error) setMsg($("socialMsg"), friendly(error.message));
+  else if (data === "claimed") { socialDone[t.key] = true; setMsg($("socialMsg"), "Task verified: +1 point added.", true); haptic("tap"); }
+  else if (data === "social_task_done") { socialDone[t.key] = true; setMsg($("socialMsg"), "Already claimed today — back tomorrow.", true); }
+  else setMsg($("socialMsg"), String(data));
+  renderSocial();
+  loadState();
+}
+
+// ---------- referral ----------
+$("shareRef").onclick = () => {
+  const code = $("myRef").value;
+  if (!code || code === "—") return;
+  const link = "https://t.me/" + BOT_USERNAME + "?startapp=" + encodeURIComponent(code);
+  const text = "⛏️ Mine DIGP points free in your browser & Telegram — 4-hour sessions, boost with ads, daily tasks, and referral bonuses 10 levels deep. Join with my link:";
+  const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text);
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(shareUrl);
+  else openExt(shareUrl);
+};
+$("claimBonusBtn").onclick = async () => {
+  $("claimBonusBtn").disabled = true;
+  const { data, error } = await sb.rpc("claim_referral_bonus");
+  if (error) setMsg($("refMsg"), friendly(error.message));
+  else { setMsg($("refMsg"), "Referral bonus claimed: +" + fmt(data) + " points added to your balance.", true); haptic("success"); }
+  $("claimBonusBtn").disabled = false;
+  loadState();
+};
+
+sb.auth.onAuthStateChange(() => loadState());
+loadState();
+</script>
+</body>
+</html>
