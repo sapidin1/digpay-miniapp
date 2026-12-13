@@ -53,6 +53,13 @@
   .soctask{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
   .soctask button{flex:none;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-weight:700;cursor:pointer;font-size:13px}
   .soctask button:disabled{opacity:.45;cursor:not-allowed}
+  .soctask{flex-wrap:wrap}
+  .socmain{flex:1 1 160px;min-width:0}
+  .socstatus{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .socctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+  .socctl input{width:150px;padding:9px 10px;font-size:13px}
+  .adminproof{padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+  .adminproof .socctl{margin-top:8px;justify-content:flex-start}
   .soonbadge{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
   .note{background:#1c1607;border:1px solid #4a3a08;color:#f5d67a;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:14px;line-height:1.5}
   .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:22px;line-height:1.6}
@@ -154,10 +161,19 @@
   <!-- SOCIAL TASKS -->
   <section class="card hidden" id="socialCard">
     <h2>🤝 Daily social tasks</h2>
-    <p class="sub">Follow DigPay on every channel — <b style="color:var(--text)">+1 point per task</b>, once a day each, while your mining session is running.</p>
+    <p class="sub">Follow DigPay on every channel — <b style="color:var(--text)">+1 point per task</b>, once a day each, while your mining session is running. <b style="color:var(--text)">Points are paid only after your membership is verified</b> — visiting a page is not enough. Telegram tasks are checked automatically by our bot; for the other channels, submit your username/number and our admin checks it against the real member/follower list.</p>
     <div style="margin-top:8px" id="socialList"></div>
     <div class="msg" id="socialMsg"></div>
   </section>
+  <!-- ADMIN: SOCIAL PROOF REVIEW (only shown for the DigPay admin login) -->
+  <section class="card hidden" id="adminCard">
+    <h2>🛡️ Admin — social proof review</h2>
+    <p class="sub">Pending proofs from users. Check each handle against the real follower/member list, then approve or reject. Approving credits today's +1 point when their mining session is running.</p>
+    <div id="adminProofList" style="margin-top:8px"></div>
+    <div class="msg" id="adminMsg"></div>
+    <button class="btn ghost" id="adminRefreshBtn" type="button" style="margin-top:10px">↻ Refresh list</button>
+  </section>
+
 
   <!-- PAYMENTS COMING SOON -->
   <section class="card hidden" id="payCard">
@@ -220,6 +236,10 @@ function friendly(m){
   if (m.includes("no_active_session") || m.includes("no_session")) return "No active session — start one first.";
   if (m.includes("session_not_finished")) return "Session is still running — claim when the timer ends.";
   if (m.includes("boost") && m.includes("max")) return "All boosts are already active.";
+  if (m.includes("verify_via_bot")) return "Telegram tasks are verified by the bot — send /verify to @DigPaymineBot.";
+  if (m.includes("proof_not_approved")) return "Your proof is not approved yet — points are paid only after admin verification.";
+  if (m.includes("invalid_handle")) return "Type a valid username/number for the admin to check.";
+  if (m.includes("not_admin")) return "Admin only.";
   return m;
 }
 function haptic(kind){
@@ -348,7 +368,7 @@ async function linkTelegram(){
 
 // ---------- state ----------
 let timer = null, curBoosts = 0, boostInfo = null, boostInfoTimer = null, boostTick = 0;
-let adsUsed = 0, adsRunning = false, socialDone = {};
+let adsUsed = 0, adsRunning = false;
 
 const LEVELS = [
   [0, "Beginner"], [100, "Miner"], [500, "Bronze"], [2000, "Silver"],
@@ -369,7 +389,7 @@ async function loadState(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
     $("authCard").classList.remove("hidden");
-    ["mineCard","adsCard","socialCard","payCard","refCard"].forEach(id => $(id).classList.add("hidden"));
+    ["mineCard","adsCard","socialCard","adminCard","payCard","refCard"].forEach(id => $(id).classList.add("hidden"));
     if (timer) { clearInterval(timer); timer = null; }
     if (boostInfoTimer) { clearInterval(boostInfoTimer); boostInfoTimer = null; }
     return;
@@ -620,29 +640,68 @@ $("dailyAdBtn").onclick = async () => {
   loadState();
 };
 
-// ---------- social tasks ----------
+// ---------- social tasks: REAL verification (2026-12-13) ----------
+// Points are paid only for PROVEN membership: telegram/group are
+// checked by @DigPaymineBot (/verify -> getChatMember); the other
+// channels need an admin-approved proof (username/number checked
+// against the real follower/member list). A visit alone pays nothing.
 const SOCIAL_TASKS = [
-  { key: "telegram",  label: "📢 Telegram — follow the channel",    url: "https://t.me/Digpaymine" },
-  { key: "whatsapp",  label: "💬 WhatsApp — join the group",        url: "https://chat.whatsapp.com/DZUUaIlTb3e0LEqq7Dltb4" },
-  { key: "instagram", label: "📸 Instagram — follow @digpaymine",   url: "https://instagram.com/digpaymine" },
-  { key: "group",     label: "🌍 Chat group — join DigPay Global",  url: "https://t.me/DigpaymineGlobal" },
-  { key: "youtube",   label: "▶️ YouTube — subscribe & like",       url: "https://www.youtube.com/@digpaymine" },
-  { key: "linkedin",  label: "💼 LinkedIn — follow DigPay",         url: "https://www.linkedin.com/in/digpay-teknologi-indonesia-145203455/" },
-  { key: "tiktok",    label: "🎵 TikTok — follow @digpaymine",    url: "https://www.tiktok.com/@digpaymine" }
+  { key: "telegram",  kind: "bot",    label: "📢 Telegram — follow the channel",    url: "https://t.me/Digpaymine" },
+  { key: "whatsapp",  kind: "manual", label: "💬 WhatsApp — join the group",        url: "https://chat.whatsapp.com/DZUUaIlTb3e0LEqq7Dltb4", ph: "Your WhatsApp number" },
+  { key: "instagram", kind: "manual", label: "📸 Instagram — follow @digpaymine",   url: "https://instagram.com/digpaymine", ph: "Your Instagram username" },
+  { key: "group",     kind: "bot",    label: "🌍 Chat group — join DigPay Global",  url: "https://t.me/DigpaymineGlobal" },
+  { key: "youtube",   kind: "manual", label: "▶️ YouTube — subscribe & like",       url: "https://www.youtube.com/@digpaymine", ph: "Your YouTube channel name" },
+  { key: "linkedin",  kind: "manual", label: "💼 LinkedIn — follow DigPay",         url: "https://www.linkedin.com/in/digpay-teknologi-indonesia-145203455/", ph: "Your LinkedIn name" },
+  { key: "tiktok",    kind: "manual", label: "🎵 TikTok — follow @digpaymine",      url: "https://www.tiktok.com/@digpaymine", ph: "Your TikTok username" }
 ];
-const socialGates = {};
+const socialGates = {}; // kept for the shared gate timer; no visit-gate claims anymore
 SOCIAL_TASKS.forEach(t => { socialGates[t.key] = makeGate("dp_soc_gate_" + t.key, 10); });
+let socialDone = {};
+
+function socOpen(url){
+  if (typeof tg !== "undefined" && tg && tg.openLink) tg.openLink(url);
+  else window.open(url, "_blank");
+}
+function socProof(t){ return (socialDone.proofs || {})[t.key] || null; }
 
 (function buildSocial(){
   const list = $("socialList");
+  if (!list) return;
+  list.innerHTML = "";
   SOCIAL_TASKS.forEach((t, i) => {
     const row = document.createElement("div");
     row.className = "soctask";
     if (i === 0) row.style.borderTop = "none";
+    const main = document.createElement("div"); main.className = "socmain";
     const span = document.createElement("span"); span.textContent = t.label;
-    const btn = document.createElement("button"); btn.type = "button"; btn.id = "socBtn_" + t.key; btn.textContent = "Open";
-    btn.onclick = () => socialClick(t);
-    row.appendChild(span); row.appendChild(btn);
+    const st = document.createElement("div"); st.className = "socstatus"; st.id = "socStatus_" + t.key;
+    main.appendChild(span); main.appendChild(st);
+    const ctl = document.createElement("div"); ctl.className = "socctl";
+    const open = document.createElement("button"); open.type = "button";
+    open.id = "socOpen_" + t.key; open.textContent = "Open";
+    open.onclick = () => socOpen(t.url);
+    ctl.appendChild(open);
+    if (t.kind === "bot") {
+      const vb = document.createElement("button"); vb.type = "button";
+      vb.id = "socBtn_" + t.key; vb.textContent = "✔ Verify in bot";
+      vb.onclick = () => {
+        socOpen("https://t.me/DigPaymineBot");
+        setMsg($("socialMsg"), "Send /verify to @DigPaymineBot — it checks your real membership and credits the point. Then come back here.", true);
+      };
+      ctl.appendChild(vb);
+    } else {
+      const inp = document.createElement("input");
+      inp.id = "socHandle_" + t.key; inp.type = "text"; inp.placeholder = t.ph;
+      inp.autocomplete = "off";
+      const sub = document.createElement("button"); sub.type = "button";
+      sub.id = "socSubmit_" + t.key; sub.textContent = "Submit proof";
+      sub.onclick = () => submitProof(t);
+      const claim = document.createElement("button"); claim.type = "button";
+      claim.id = "socBtn_" + t.key; claim.textContent = "Claim +1";
+      claim.onclick = () => claimManual(t);
+      ctl.appendChild(inp); ctl.appendChild(sub); ctl.appendChild(claim);
+    }
+    row.appendChild(main); row.appendChild(ctl);
     list.appendChild(row);
   });
 })();
@@ -651,42 +710,119 @@ async function loadSocialStatus(){
   const { data, error } = await sb.rpc("social_tasks_status");
   if (!error && data) socialDone = data;
   renderSocial();
+  loadAdminProofs();
 }
 function renderSocial(){
   SOCIAL_TASKS.forEach(t => {
-    const btn = $("socBtn_" + t.key); if (!btn) return;
-    const gate = socialGates[t.key];
-    if (gate.stale()) gate.reset();
-    if (socialDone[t.key]) { btn.disabled = true; btn.textContent = "✔ Done"; return; }
-    if (!adsRunning) { btn.disabled = true; btn.textContent = "Start session first"; return; }
-    if (gate.ts > 0) {
-      if (gate.ready()) { btn.disabled = false; btn.textContent = "✅ Claim +1"; startGateTimer(); }
-      else { btn.disabled = true; btn.textContent = !gate.left ? "⏳ Visit first…" : "⏳ " + gate.remain() + "s"; startGateTimer(); }
-    } else { btn.disabled = false; btn.textContent = "Open"; }
+    const st = $("socStatus_" + t.key); if (!st) return;
+    const btn = $("socBtn_" + t.key);
+    if (socialDone[t.key]) {
+      st.textContent = "✔ Verified — today's point claimed.";
+      if (btn) { btn.disabled = true; btn.textContent = "✔ Done"; }
+      const sub = $("socSubmit_" + t.key); if (sub) sub.disabled = true;
+      return;
+    }
+    if (t.kind === "bot") {
+      st.textContent = adsRunning
+        ? "Join, then send /verify to @DigPaymineBot — membership is checked for real."
+        : "Start a mining session first, join, then send /verify to @DigPaymineBot.";
+      if (btn) { btn.disabled = false; btn.textContent = "✔ Verify in bot"; }
+      return;
+    }
+    const p = socProof(t);
+    const sub = $("socSubmit_" + t.key), inp = $("socHandle_" + t.key);
+    if (p && p.status === "approved") {
+      st.textContent = "✅ Proof approved (" + p.handle + ") — claim today's point while your session runs.";
+      if (inp) { inp.value = p.handle; inp.disabled = true; }
+      if (sub) sub.disabled = true;
+      if (btn) { btn.disabled = !adsRunning; btn.textContent = adsRunning ? "✅ Claim +1" : "Start session first"; }
+    } else if (p && p.status === "pending") {
+      st.textContent = "⏳ Proof pending review (" + p.handle + ") — our admin checks it against the real list.";
+      if (inp && !inp.value) inp.value = p.handle;
+      if (btn) { btn.disabled = true; btn.textContent = "Claim +1"; }
+    } else if (p && p.status === "rejected") {
+      st.textContent = "❌ Proof rejected — we could not find you in the member/follower list. Join first, then submit again.";
+      if (btn) { btn.disabled = true; btn.textContent = "Claim +1"; }
+    } else {
+      st.textContent = "Follow/join first, then submit your username/number for admin checking.";
+      if (btn) { btn.disabled = true; btn.textContent = "Claim +1"; }
+    }
   });
-  stopGateTimer();
 }
-async function socialClick(t){
-  const gate = socialGates[t.key];
-  if (gate.ts === 0) {
-    openExt(t.url);
-    gate.arm();
-    setMsg($("socialMsg"), "Page opened. Follow or join there, then come back — the button verifies the visit before the point is paid.", true);
-    renderSocial();
-    return;
-  }
-  if (!gate.ready()) return;
-  const btn = $("socBtn_" + t.key);
-  btn.disabled = true;
-  const { data, error } = await sb.rpc("claim_social_task", { p_task: t.key });
-  gate.reset();
+async function submitProof(t){
+  const inp = $("socHandle_" + t.key);
+  const handle = (inp.value || "").trim();
+  if (handle.length < 2) { setMsg($("socialMsg"), "Type your username/number first — the admin checks it against the real list."); return; }
+  const sub = $("socSubmit_" + t.key); sub.disabled = true;
+  const { data, error } = await sb.rpc("submit_social_proof", { p_task: t.key, p_handle: handle });
+  sub.disabled = false;
   if (error) setMsg($("socialMsg"), friendly(error.message));
-  else if (data === "claimed") { socialDone[t.key] = true; setMsg($("socialMsg"), "Task verified: +1 point added.", true); haptic("tap"); }
-  else if (data === "social_task_done") { socialDone[t.key] = true; setMsg($("socialMsg"), "Already claimed today — back tomorrow.", true); }
-  else setMsg($("socialMsg"), String(data));
+  else setMsg($("socialMsg"), data && data.status === "approved"
+    ? "Your proof is already approved — claim today's point."
+    : "Proof submitted. Our admin will check it against the real member/follower list.", true);
+  loadSocialStatus();
+}
+async function claimManual(t){
+  const btn = $("socBtn_" + t.key); btn.disabled = true;
+  const { data, error } = await sb.rpc("claim_social_task", { p_task: t.key });
+  if (error) { setMsg($("socialMsg"), friendly(error.message)); btn.disabled = false; }
+  else {
+    if (data && typeof data === "object") socialDone = data;
+    setMsg($("socialMsg"), "Verified: +1 point added. Come back tomorrow for the next round.", true);
+  }
   renderSocial();
   loadState();
 }
+
+// ---------- admin: social proof review (admin login only) ----------
+const ADMIN_EMAIL = "digpaymine@gmail.com";
+async function loadAdminProofs(){
+  const card = $("adminCard"); if (!card) return;
+  const { data: userData } = await sb.auth.getUser();
+  const email = userData && userData.user ? (userData.user.email || "") : "";
+  if (email.toLowerCase() !== ADMIN_EMAIL) { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden");
+  const list = $("adminProofList");
+  const { data, error } = await sb.rpc("admin_list_social_proofs");
+  if (error) { setMsg($("adminMsg"), friendly(error.message)); return; }
+  list.innerHTML = "";
+  if (!data || !data.length) {
+    list.innerHTML = '<p class="sub">No pending proofs. 🎉</p>';
+    return;
+  }
+  data.forEach(p => {
+    const row = document.createElement("div"); row.className = "adminproof";
+    const when = new Date(p.created_at).toLocaleString("en-GB");
+    const head = document.createElement("div");
+    head.textContent = "📌 " + p.task + " — " + p.handle;
+    const sub = document.createElement("div"); sub.className = "socstatus";
+    sub.textContent = (p.email || p.user_id) + " · " + when;
+    const ctl = document.createElement("div"); ctl.className = "socctl";
+    const ok = document.createElement("button"); ok.type = "button";
+    ok.textContent = "✅ Approve";
+    ok.onclick = () => reviewProof(p, true, ok);
+    const no = document.createElement("button"); no.type = "button";
+    no.textContent = "❌ Reject";
+    no.onclick = () => reviewProof(p, false, no);
+    ctl.appendChild(ok); ctl.appendChild(no);
+    row.appendChild(head); row.appendChild(sub); row.appendChild(ctl);
+    list.appendChild(row);
+  });
+}
+async function reviewProof(p, approve, btn){
+  btn.disabled = true;
+  const { data, error } = await sb.rpc("admin_review_social_proof",
+    { p_proof_id: p.id, p_approve: approve });
+  if (error) { setMsg($("adminMsg"), friendly(error.message)); btn.disabled = false; return; }
+  setMsg($("adminMsg"), approve
+    ? ("Approved " + p.task + " (" + p.handle + ")" +
+       (data && data.credited ? " — +1 point credited." :
+        data && data.reason === "no_session" ? " — no session running; user claims later." :
+        data && data.reason === "already" ? " — today's point already claimed." : "."))
+    : ("Rejected " + p.task + " (" + p.handle + ")."), true);
+  loadAdminProofs();
+}
+if ($("adminRefreshBtn")) $("adminRefreshBtn").onclick = loadAdminProofs;
 
 // ---------- referral ----------
 $("shareRef").onclick = () => {
@@ -710,7 +846,7 @@ $("claimBonusBtn").onclick = async () => {
 let recovering = false;
 function showReset(){
   $("authCard").classList.add("hidden");
-  ["mineCard","adsCard","socialCard","payCard","refCard"].forEach(id => { const el = $(id); if (el) el.classList.add("hidden"); });
+  ["mineCard","adsCard","socialCard","adminCard","payCard","refCard"].forEach(id => { const el = $(id); if (el) el.classList.add("hidden"); });
   $("resetCard").classList.remove("hidden");
 }
 sb.auth.onAuthStateChange((event) => {
