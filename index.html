@@ -120,7 +120,7 @@
     <h2>⛏️ Mining</h2>
     <p class="sub" id="mineEmail"></p>
     <div class="stats">
-      <div class="stat"><div class="v" id="statPoints">—</div><div class="k">DIGP POINTS BALANCE</div></div>
+      <div class="stat"><div class="v" id="statPoints">—</div><div class="k">POINTS BALANCE</div></div>
       <div class="stat"><div class="v" id="statMined">—</div><div class="k">TOTAL MINED</div></div>
       <div class="stat"><div class="v" id="statBoost">0/5</div><div class="k">BOOSTS</div></div>
     </div>
@@ -185,8 +185,6 @@
       <div class="soctask"><span>💧 Water bills (PDAM)</span><span class="soonbadge">Soon</span></div>
       <div class="soctask"><span>🏥 BPJS health payments</span><span class="soonbadge">Soon</span></div>
       <div class="soctask"><span>👛 E-wallet top ups</span><span class="soonbadge">Soon</span></div>
-      <div class="soctask"><span>🔁 DIGP conversion &amp; withdrawal</span><span class="soonbadge">Soon</span></div>
-      <div class="soctask"><span>🛒 Buy &amp; sell DIGP — in-app only</span><span class="soonbadge">Soon</span></div>
     </div>
   </section>
 
@@ -829,7 +827,7 @@ $("shareRef").onclick = () => {
   const code = $("myRef").value;
   if (!code || code === "—") return;
   const link = "https://t.me/" + BOT_USERNAME + "/digpay?startapp=" + encodeURIComponent(code);
-  const text = "⛏️ Mine DIGP points free in your browser & Telegram — 4-hour sessions, boost with ads, daily tasks, and referral bonuses 10 levels deep. Join with my link:";
+  const text = "⛏️ Earn free points in Telegram — 4-hour sessions, boosts, daily tasks, and referral bonuses 10 levels deep. Join with my link:";
   const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text);
   if (tg && tg.openTelegramLink) tg.openTelegramLink(shareUrl);
   else openExt(shareUrl);
