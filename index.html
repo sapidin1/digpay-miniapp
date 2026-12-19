@@ -80,7 +80,7 @@
 
   <!-- AUTH -->
   <section class="card" id="authCard">
-    <h2 id="authTitle">Start mining</h2>
+    <h2 id="authTitle">Start earning points</h2>
     <p class="sub">Same account as the DigPay website — one account, one balance, everywhere.</p>
     <div class="tabs">
       <button id="tabSignup" class="on" type="button">Sign up</button>
@@ -117,7 +117,7 @@
 
   <!-- MINING -->
   <section class="card hidden" id="mineCard">
-    <h2>⛏️ Mining</h2>
+    <h2>⭐ Points session</h2>
     <p class="sub" id="mineEmail"></p>
     <div class="stats">
       <div class="stat"><div class="v" id="statPoints">—</div><div class="k">POINTS BALANCE</div></div>
@@ -130,7 +130,7 @@
     </div>
 
     <div id="noSession">
-      <button class="btn green" id="startBtn" type="button">▶ Start 4-hour mining session</button>
+      <button class="btn green" id="startBtn" type="button">▶ Start 4-hour points session</button>
     </div>
     <div id="runningSession" class="hidden">
       <div class="count" id="countdown">04:00:00</div>
@@ -152,7 +152,7 @@
   <!-- DAILY ADS -->
   <section class="card hidden" id="adsCard">
     <h2>📺 Daily sponsor ads</h2>
-    <p class="sub">While your mining session is running, open sponsor pages for extra points: <b style="color:var(--text)">+1 point per ad</b>, up to <b style="color:var(--text)">20 ads a day</b>.</p>
+    <p class="sub">While your points session is running, open sponsor pages for extra points: <b style="color:var(--text)">+1 point per ad</b>, up to <b style="color:var(--text)">20 ads a day</b>.</p>
     <div class="countlbl" id="adsProgress" style="margin:12px 0 8px">0/20 today</div>
     <button class="btn ghost" id="dailyAdBtn" type="button">📺 Watch ad — +1 point</button>
     <div class="msg" id="adsMsg"></div>
@@ -161,14 +161,14 @@
   <!-- SOCIAL TASKS -->
   <section class="card hidden" id="socialCard">
     <h2>🤝 Daily social tasks</h2>
-    <p class="sub">Follow DigPay on every channel — <b style="color:var(--text)">+1 point per task</b>, once a day each, while your mining session is running. <b style="color:var(--text)">Points are paid only after your membership is verified</b> — visiting a page is not enough. Telegram tasks are checked automatically by our bot; for the other channels, submit your username/number and our admin checks it against the real member/follower list.</p>
+    <p class="sub">Follow DigPayMine on every channel — <b style="color:var(--text)">+1 point per task</b>, once a day each, while your points session is running. <b style="color:var(--text)">Points are paid only after your membership is verified</b> — visiting a page is not enough. Telegram tasks are checked automatically by our bot; for the other channels, submit your username/number and our admin checks it against the real member/follower list.</p>
     <div style="margin-top:8px" id="socialList"></div>
     <div class="msg" id="socialMsg"></div>
   </section>
   <!-- ADMIN: SOCIAL PROOF REVIEW (only shown for the DigPay admin login) -->
   <section class="card hidden" id="adminCard">
     <h2>🛡️ Admin — social proof review</h2>
-    <p class="sub">Pending proofs from users. Check each handle against the real follower/member list, then approve or reject. Approving credits today's +1 point when their mining session is running.</p>
+    <p class="sub">Pending proofs from users. Check each handle against the real follower/member list, then approve or reject. Approving credits today's +1 point when their points session is running.</p>
     <div id="adminProofList" style="margin-top:8px"></div>
     <div class="msg" id="adminMsg"></div>
     <button class="btn ghost" id="adminRefreshBtn" type="button" style="margin-top:10px">↻ Refresh list</button>
@@ -178,7 +178,7 @@
   <!-- PAYMENTS COMING SOON -->
   <section class="card hidden" id="payCard">
     <h2>💳 Payments — coming soon</h2>
-    <p class="sub">DigPay is growing from mining into real payments. These services are in preparation and will open step by step as DigPay grows.</p>
+    <p class="sub">DigPay is growing from loyalty points into real payments. These services are in preparation and will open step by step as DigPay grows.</p>
     <div style="margin-top:8px">
       <div class="soctask" style="border-top:none"><span>📱 Mobile credit &amp; data (pulsa)</span><span class="soonbadge">Soon</span></div>
       <div class="soctask"><span>⚡ Electricity tokens (PLN)</span><span class="soonbadge">Soon</span></div>
@@ -207,7 +207,7 @@
     <div class="msg" id="refMsg"></div>
   </section>
 
-  <p class="foot">Mining points is free. We never ask for your seed phrase.<br/>
+  <p class="foot">Earning points is free. We never ask for your seed phrase.<br/>
   Full dashboard: <a href="https://digpay.netlify.app" target="_blank" rel="noopener">digpay.netlify.app</a></p>
 </div>
 
@@ -292,7 +292,7 @@ function setMode(m){
   $("tabLogin").classList.toggle("on", m === "login");
   $("refField").classList.toggle("hidden", m === "login");
   $("authBtn").textContent = m === "signup" ? "Create account" : "Log in";
-  $("authTitle").textContent = m === "signup" ? "Start mining" : "Welcome back";
+  $("authTitle").textContent = m === "signup" ? "Start earning points" : "Welcome back";
   setMsg($("authMsg"), "");
 }
 $("tabSignup").onclick = () => setMode("signup");
@@ -613,7 +613,7 @@ function renderDailyAd(){
   const btn = $("dailyAdBtn"); if (!btn) return;
   $("adsProgress").textContent = adsUsed + "/20 today" + (adsUsed >= 20 ? " — complete ✔" : "");
   if (adGate.stale()) adGate.reset();
-  if (!adsRunning) { btn.disabled = true; btn.textContent = "▶ Start a mining session to unlock daily ads"; stopGateTimer(); return; }
+  if (!adsRunning) { btn.disabled = true; btn.textContent = "▶ Start a points session to unlock daily ads"; stopGateTimer(); return; }
   if (adsUsed >= 20) { btn.disabled = true; btn.textContent = "✔ All 20 daily ads done — back tomorrow"; stopGateTimer(); return; }
   if (adGate.ts > 0) {
     if (adGate.ready()) { btn.disabled = false; btn.textContent = "✅ Claim +1 point"; stopGateTimer(); }
@@ -723,7 +723,7 @@ function renderSocial(){
     if (t.kind === "bot") {
       st.textContent = adsRunning
         ? "Join, then send /verify to @DigPaymineBot — membership is checked for real."
-        : "Start a mining session first, join, then send /verify to @DigPaymineBot.";
+        : "Start a points session first, join, then send /verify to @DigPaymineBot.";
       if (btn) { btn.disabled = false; btn.textContent = "✔ Verify in bot"; }
       return;
     }
