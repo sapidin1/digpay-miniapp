@@ -230,10 +230,22 @@ function setMsg(el, txt, ok){ el.textContent = txt || ""; el.classList.toggle("o
 function fmt(n){ const x = Number(n || 0); return (Math.round(x * 100) / 100).toLocaleString("en-US"); }
 function friendly(m){
   if (!m) return "Something went wrong.";
+  if (m.includes("session_active_or_unclaimed")) return "You already have a session running or waiting to be claimed.";
   if (m.includes("session_already")) return "A session is already running.";
-  if (m.includes("no_active_session") || m.includes("no_session")) return "No active session — start one first.";
-  if (m.includes("session_not_finished")) return "Session is still running — claim when the timer ends.";
+  if (m.includes("session_running") || m.includes("session_not_finished")) return "Session still running — claim when the timer ends.";
+  if (m.includes("no_active_session_or_max_boost")) return "No running session, or all 5 boosts already used.";
+  if (m.includes("already_claimed_today")) return "Referral bonus already claimed today — come back tomorrow for the next one.";
+  if (m.includes("no_bonus_available")) return "No referral bonus yet — your referrals need to claim points first.";
+  if (m.includes("no_running_session")) return "Start a points session first — daily ads are open while a session is running.";
+  if (m.includes("daily_ad_limit")) return "All 20 daily ads done — come back tomorrow for the next 20.";
+  if (m.includes("no_active_session")) return "No running session right now.";
+  if (m.includes("no_session")) return "No finished session to claim yet.";
   if (m.includes("boost") && m.includes("max")) return "All boosts are already active.";
+  if (m.includes("mega_already_used")) return "Mega Boost already used for this session.";
+  if (m.includes("guard_already_claimed")) return "This guard bonus was already claimed.";
+  if (m.includes("guard_not_ready")) return "This guard bonus is not unlocked yet.";
+  if (m.includes("social_task_done")) return "This task is already done today — back tomorrow for the next round.";
+  if (m.includes("unknown_task")) return "Unknown task.";
   if (m.includes("verify_via_bot")) return "Telegram tasks are verified by the bot — send /verify to @DigPaymineBot.";
   if (m.includes("proof_not_approved")) return "Your proof is not approved yet — points are paid only after admin verification.";
   if (m.includes("invalid_handle")) return "Type a valid username/number for the admin to check.";
