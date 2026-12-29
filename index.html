@@ -627,10 +627,8 @@ $("dailyAdBtn").onclick = async () => {
     await ctl.showAd();
     if (!window.__tadsRewarded) throw new Error("not rewarded");
   } catch (result) {
-    // Ad skipped, closed early, or no ad available: no reward.
-    setMsg($("adsMsg"), "No bonus this time — points are paid only after an ad is watched to the end. Please try again later.");
-    renderDailyAd();
-    return;
+    try { await showMonetagAd(); }
+    catch(e2) { setMsg($("adsMsg"), "No bonus this time — points are paid only after an ad is watched to the end. Please try again later."); renderDailyAd(); return; }
   }
   // Rewarded: the ad was watched till the end — now pay the +50 points.
   const { data, error } = await sb.rpc("claim_daily_ad");
