@@ -617,19 +617,10 @@ function renderDailyAd(){
 }
 $("dailyAdBtn").onclick = async () => {
   const btn = $("dailyAdBtn");
-  const controller = getTads();
-  if (!controller) { setMsg($("adsMsg"), "Ads are not available right now — please try again in a moment. No points were charged or lost."); return; }
   btn.disabled = true;
   btn.textContent = "📺 Loading ad…";
-  try {
-    window.__tadsRewarded = false;
-    const ctl = await controller;
-    await ctl.showAd();
-    if (!window.__tadsRewarded) throw new Error("not rewarded");
-  } catch (result) {
-    try { await showMonetagAd(); }
-    catch(e2) { setMsg($("adsMsg"), "No bonus this time — points are paid only after an ad is watched to the end. Please try again later."); renderDailyAd(); return; }
-  }
+  try { await showMonetagAd(); }
+  catch(e) { setMsg($("adsMsg"), "No bonus this time — points are paid only after an ad is watched to the end. Please try again later."); renderDailyAd(); return; }
   // Rewarded: the ad was watched till the end — now pay the +50 points.
   const { data, error } = await sb.rpc("claim_daily_ad");
   if (error) setMsg($("adsMsg"), friendly(error.message));
