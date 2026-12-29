@@ -6,6 +6,7 @@
 <title>DigPay — Telegram Mini App</title>
 <link rel="icon" type="image/png" href="https://digpay.netlify.app/logo.png" />
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
@@ -151,8 +152,8 @@
 
   <!-- DAILY ADS -->
   <section class="card hidden" id="adsCard">
-    <h2>📺 Daily sponsor ads</h2>
-    <p class="sub">While your points session is running, open sponsor pages for extra points: <b style="color:var(--text)">+50 points per ad</b>, up to <b style="color:var(--text)">20 ads a day</b>.</p>
+    <h2>📺 Daily Tasks — watch an ad, earn bonus points</h2>
+    <p class="sub">DIGPAYMINE is free to use without ads. If you choose, watch an ad to earn bonus loyalty points: <b style="color:var(--text)">+50 points per ad</b>, up to <b style="color:var(--text)">20 ads a day</b>, while your points session is running. Points are paid only after you watch the ad to the end.</p>
     <div class="countlbl" id="adsProgress" style="margin:12px 0 8px">0/20 today</div>
     <button class="btn ghost" id="dailyAdBtn" type="button">📺 Watch ad — +50 points</button>
     <div class="msg" id="adsMsg"></div>
@@ -624,31 +625,38 @@ async function loadAdsStatus(){
   if (!error && data) adsUsed = data.used || 0;
   renderDailyAd();
 }
+let adsgramController = null;
+function getAdsgram(){
+  if (!adsgramController && window.Adsgram) {
+    try { adsgramController = window.Adsgram.init({ blockId: "68742" }); } catch (e) { adsgramController = null; }
+  }
+  return adsgramController;
+}
 function renderDailyAd(){
   const btn = $("dailyAdBtn"); if (!btn) return;
   $("adsProgress").textContent = adsUsed + "/20 today" + (adsUsed >= 20 ? " — complete ✔" : "");
-  if (adGate.stale()) adGate.reset();
-  if (!adsRunning) { btn.disabled = true; btn.textContent = "▶ Start a points session to unlock daily ads"; stopGateTimer(); return; }
-  if (adsUsed >= 20) { btn.disabled = true; btn.textContent = "✔ All 20 daily ads done — back tomorrow"; stopGateTimer(); return; }
-  if (adGate.ts > 0) {
-    if (adGate.ready()) { btn.disabled = false; btn.textContent = "✅ Claim +50 points"; stopGateTimer(); }
-    else { btn.disabled = true; btn.textContent = !adGate.left ? "⏳ Open the sponsor page first, then come back…" : "⏳ Verifying here… " + adGate.remain() + "s"; startGateTimer(); }
-  } else { btn.disabled = false; btn.textContent = "📺 Watch ad — +50 points"; stopGateTimer(); }
+  if (!adsRunning) { btn.disabled = true; btn.textContent = "▶ Start a points session to unlock Daily Tasks"; return; }
+  if (adsUsed >= 20) { btn.disabled = true; btn.textContent = "✔ All 20 daily ads done — back tomorrow"; return; }
+  btn.disabled = false; btn.textContent = "📺 Watch ad — earn +50 bonus points";
 }
 $("dailyAdBtn").onclick = async () => {
-  if (adGate.ts === 0) {
-    openExt(SMARTLINK);
-    adGate.arm();
-    setMsg($("adsMsg"), "Sponsor page opened. Spend a few seconds there, then come back — the button verifies the visit before the point is paid.", true);
+  const btn = $("dailyAdBtn");
+  const controller = getAdsgram();
+  if (!controller) { setMsg($("adsMsg"), "Ads are not available right now — please try again in a moment. No points were charged or lost."); return; }
+  btn.disabled = true;
+  btn.textContent = "📺 Loading ad…";
+  try {
+    await controller.show();
+  } catch (result) {
+    // Ad skipped, closed early, or no ad available: no reward.
+    setMsg($("adsMsg"), "No bonus this time — points are paid only after an ad is watched to the end. Please try again later.");
     renderDailyAd();
     return;
   }
-  if (!adGate.ready()) return;
-  $("dailyAdBtn").disabled = true;
+  // Rewarded: the ad was watched till the end — now pay the +50 points.
   const { data, error } = await sb.rpc("claim_daily_ad");
-  adGate.reset();
   if (error) setMsg($("adsMsg"), friendly(error.message));
-  else { adsUsed = data.used; setMsg($("adsMsg"), "Ad verified: +50 points added. " + data.remaining + " daily ads left today.", true); haptic("tap"); }
+  else { adsUsed = data.used; setMsg($("adsMsg"), "Ad watched to the end: +50 bonus points added. " + data.remaining + " daily ads left today.", true); haptic("tap"); }
   renderDailyAd();
   loadState();
 };
