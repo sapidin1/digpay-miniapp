@@ -6,7 +6,7 @@
 <title>DigPay — Telegram Mini App</title>
 <link rel="icon" type="image/png" href="https://digpay.netlify.app/logo.png" />
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<script src="https://w.tads.me/widget.js" data-app="app_agd921dFnkeR4mF8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
@@ -625,12 +625,12 @@ async function loadAdsStatus(){
   if (!error && data) adsUsed = data.used || 0;
   renderDailyAd();
 }
-let adsgramController = null;
-function getAdsgram(){
-  if (!adsgramController && window.Adsgram) {
-    try { adsgramController = window.Adsgram.init({ blockId: "68742" }); } catch (e) { adsgramController = null; }
+let tadsController = null;
+function getTads(){
+  if (!tadsController && window.tads) {
+    try { tadsController = window.tads.ads.init({ placement: 14845, type: "FULLSCREEN_REWARDED", onShowReward: () => { window.__tadsRewarded = true; }, onAdsNotFound: () => { window.__tadsRewarded = false; } }); } catch (e) { tadsController = null; }
   }
-  return adsgramController;
+  return tadsController;
 }
 function renderDailyAd(){
   const btn = $("dailyAdBtn"); if (!btn) return;
@@ -641,12 +641,15 @@ function renderDailyAd(){
 }
 $("dailyAdBtn").onclick = async () => {
   const btn = $("dailyAdBtn");
-  const controller = getAdsgram();
+  const controller = getTads();
   if (!controller) { setMsg($("adsMsg"), "Ads are not available right now — please try again in a moment. No points were charged or lost."); return; }
   btn.disabled = true;
   btn.textContent = "📺 Loading ad…";
   try {
-    await controller.show();
+    window.__tadsRewarded = false;
+    const ctl = await controller;
+    await ctl.showAd();
+    if (!window.__tadsRewarded) throw new Error("not rewarded");
   } catch (result) {
     // Ad skipped, closed early, or no ad available: no reward.
     setMsg($("adsMsg"), "No bonus this time — points are paid only after an ad is watched to the end. Please try again later.");
