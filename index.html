@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" href="https://digpay.netlify.app/logo.png" />
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://w.tads.me/widget.js" data-app="app_agd921dFnkeR4mF8"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{
@@ -501,6 +502,10 @@ $("claimBtn").onclick = async () => {
   loadState();
 };
 
+let adsgramController=null;
+function getAdsgram(){ if(!adsgramController && window.Adsgram){ try{adsgramController=window.Adsgram.init({blockId:"68742"});}catch(e){adsgramController=null;} } return adsgramController; }
+async function showAdsgram(){ const c=getAdsgram(); if(!c) throw new Error("ads unavailable"); await c.show(); }
+
 // ---------- boost ----------
 function renderBoost(){
   const btn = $("boostBtn"); if (!btn) return;
@@ -512,17 +517,9 @@ function renderBoost(){
   } else { btn.disabled = false; btn.textContent = "📺 Watch ad — Boost +50 points"; stopGateTimer(); }
 }
 $("boostBtn").onclick = async () => {
-  if (boostGate.ts === 0) {
-    openExt(SMARTLINK);
-    boostGate.arm();
-    setMsg($("mineMsg"), "Sponsor page opened. Spend a few seconds there, then come back — this button verifies the visit before the boost can be applied.", true);
-    renderBoost();
-    return;
-  }
-  if (!boostGate.ready()) { renderBoost(); return; }
   $("boostBtn").disabled = true;
+  try { await showAdsgram(); } catch(e) { setMsg($("mineMsg"), "No boost this time — points are paid only after an ad is watched to the end. Please try again later."); $("boostBtn").disabled=false; renderBoost(); return; }
   const { error } = await sb.rpc("use_boost");
-  boostGate.reset();
   if (error) setMsg($("mineMsg"), friendly(error.message));
   else { setMsg($("mineMsg"), "Boost applied — this session's reward just went up by +50%.", true); haptic("tap"); }
   $("boostBtn").disabled = false;
@@ -565,17 +562,9 @@ function renderMega(){
   } else { btn.disabled = false; btn.textContent = "🚀 Mega Boost — fill all 5 boosts"; stopGateTimer(); }
 }
 $("megaBtn").onclick = async () => {
-  if (megaGate.ts === 0) {
-    openExt(SMARTLINK);
-    megaGate.arm();
-    setMsg($("mineMsg"), "Sponsor page opened. Spend about 30 seconds there, then come back — Mega Boost applies when the button verifies the visit.", true);
-    renderMega();
-    return;
-  }
-  if (!megaGate.ready()) return;
   $("megaBtn").disabled = true;
+  try { await showAdsgram(); } catch(e) { setMsg($("mineMsg"), "No Mega Boost this time — it applies only after an ad is watched to the end. Please try again later."); $("megaBtn").disabled=false; renderMega(); return; }
   const { error } = await sb.rpc("use_mega_boost");
-  megaGate.reset();
   if (error) setMsg($("mineMsg"), friendly(error.message));
   else { setMsg($("mineMsg"), "Mega Boost applied — all 5 boosts are active with fresh 60-minute timers.", true); haptic("tap"); }
   renderMega();
